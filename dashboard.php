@@ -7,21 +7,35 @@ $totalEncuestas = $pdo->query("SELECT COUNT(*) FROM encuestas")->fetchColumn();
 $totalAppsActivas = $pdo->query("SELECT COUNT(*) FROM aplicaciones WHERE activa = 1")->fetchColumn();
 ?>
 
-<h1>Panel Principal</h1>
-<p>Bienvenido, <strong><?= htmlspecialchars($_SESSION['usuario_nombre']) ?></strong> (Rol: <?= htmlspecialchars($_SESSION['usuario_rol']) ?>).</p>
+<div class="encuesta-hero dashboard-hero">
+    <div class="hero-icono" aria-hidden="true">📊</div>
+    <div>
+        <span class="etiqueta-hero">TU ESPACIO DIGITAL</span>
+        <h1>¡Hola, <?= htmlspecialchars($_SESSION['usuario_nombre']) ?>!</h1>
+        <p>Este es el resumen de la actividad de EncuestaMóvil.</p>
+    </div>
+</div>
 
 <?php if (($_GET['error'] ?? '') === 'sin_permisos'): ?>
-    <p style="color: crimson;">No tienes permisos de administrador para acceder a esa sección.</p>
+    <div class="alerta error">No tienes permisos de administrador para acceder a esa sección.</div>
 <?php endif; ?>
 
 <div class="tarjetas">
-    <div class="tarjeta">
-        <h3>Encuestas respondidas</h3>
-        <p><?= (int)$totalEncuestas ?></p>
+    <div class="tarjeta tarjeta-estadistica tarjeta-encuestas">
+        <span class="estadistica-icono" aria-hidden="true">📝</span>
+        <div>
+            <h2>Encuestas respondidas</h2>
+            <p class="numero-grande"><?= (int)$totalEncuestas ?></p>
+            <span class="estadistica-ayuda">Respuestas recibidas</span>
+        </div>
     </div>
-    <div class="tarjeta">
-        <h3>Apps activas en encuesta</h3>
-        <p><?= (int)$totalAppsActivas ?></p>
+    <div class="tarjeta tarjeta-estadistica tarjeta-aplicaciones">
+        <span class="estadistica-icono" aria-hidden="true">📱</span>
+        <div>
+            <h2>Aplicaciones activas</h2>
+            <p class="numero-grande"><?= (int)$totalAppsActivas ?></p>
+            <span class="estadistica-ayuda">Disponibles en la encuesta</span>
+        </div>
     </div>
 </div>
 
