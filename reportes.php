@@ -3,6 +3,14 @@ require_once "includes.php";
 require_once "conexion.php";
 requerirAdmin();
 
+$columnasEncuesta = $pdo->query("SHOW COLUMNS FROM encuestas")->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('nivel_academico', $columnasEncuesta, true)) {
+    $pdo->exec("ALTER TABLE encuestas ADD COLUMN nivel_academico ENUM('Primaria', 'Secundaria', 'Preparatoria', 'Universidad', 'Posgrado', 'Otro') NULL AFTER rango_edad");
+}
+if (!in_array('genero', $columnasEncuesta, true)) {
+    $pdo->exec("ALTER TABLE encuestas ADD COLUMN genero ENUM('Femenino', 'Masculino', 'No binario', 'Prefiero no decirlo', 'Otro') NULL AFTER nivel_academico");
+}
+
 $reporteGeneral = $pdo->query("
     SELECT a.nombre_app, a.categoria,
            COALESCE(SUM(d.horas_uso), 0) AS total_horas,
@@ -25,14 +33,40 @@ $reporteEdades = $pdo->query("
     ORDER BY FIELD(e.rango_edad, '13-17', '18-24', '25-34', '35-44', '45+')
 ")->fetchAll();
 
+$reporteAcademico = $pdo->query("
+    SELECT COALESCE(nivel_academico, 'Sin dato') AS nivel_academico,
+           COUNT(*) AS personas,
+           COALESCE(ROUND(AVG((
+               SELECT SUM(d2.horas_uso)
+               FROM detalle_encuesta d2
+               WHERE d2.id_encuesta = e.id_encuesta
+           )), 2), 0) AS promedio_horas
+    FROM encuestas e
+    GROUP BY COALESCE(nivel_academico, 'Sin dato')
+    ORDER BY personas DESC, nivel_academico ASC
+")->fetchAll();
+
+$reporteGenero = $pdo->query("
+    SELECT COALESCE(genero, 'Sin dato') AS genero,
+           COUNT(*) AS personas,
+           COALESCE(ROUND(AVG((
+               SELECT SUM(d2.horas_uso)
+               FROM detalle_encuesta d2
+               WHERE d2.id_encuesta = e.id_encuesta
+           )), 2), 0) AS promedio_horas
+    FROM encuestas e
+    GROUP BY COALESCE(genero, 'Sin dato')
+    ORDER BY personas DESC, genero ASC
+")->fetchAll();
+
 $respuestasUsuarios = $pdo->query("
-    SELECT u.nombre, u.correo, e.id_encuesta, e.rango_edad,
+    SELECT u.nombre, u.correo, e.id_encuesta, e.rango_edad, e.nivel_academico, e.genero,
            COUNT(d.id_detalle) AS aplicaciones_reportadas,
            COALESCE(SUM(d.horas_uso), 0) AS horas_totales
     FROM encuestas e
     INNER JOIN usuarios u ON u.id_usuario = e.id_usuario
     LEFT JOIN detalle_encuesta d ON d.id_encuesta = e.id_encuesta
-    GROUP BY e.id_encuesta, u.nombre, u.correo, e.rango_edad
+    GROUP BY e.id_encuesta, u.nombre, u.correo, e.rango_edad, e.nivel_academico, e.genero
     ORDER BY e.id_encuesta DESC
 ")->fetchAll();
 
@@ -124,6 +158,62 @@ foreach ($appsPorEncuesta as $detalle) {
 </section>
 
 <section class="bloque-reporte">
+    <h2><span class="panel-icono" aria-hidden="true">🎓</span>Uso por nivel académico</h2>
+    <div class="tabla-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nivel académico</th>
+                    <th>Personas encuestadas</th>
+                    <th>Promedio de horas diarias</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php if (empty($reporteAcademico)): ?>
+                <tr><td colspan="3">Aún no hay encuestas registradas.</td></tr>
+            <?php else: ?>
+                <?php foreach ($reporteAcademico as $fila): ?>
+                    <tr>
+                        <td><strong><?= htmlspecialchars($fila["nivel_academico"]) ?></strong></td>
+                        <td><?= (int)$fila["personas"] ?></td>
+                        <td><?= number_format((float)$fila["promedio_horas"], 2) ?> hrs</td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="bloque-reporte">
+    <h2><span class="panel-icono" aria-hidden="true">⚧</span>Uso por género</h2>
+    <div class="tabla-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Género</th>
+                    <th>Personas encuestadas</th>
+                    <th>Promedio de horas diarias</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php if (empty($reporteGenero)): ?>
+                <tr><td colspan="3">Aún no hay encuestas registradas.</td></tr>
+            <?php else: ?>
+                <?php foreach ($reporteGenero as $fila): ?>
+                    <tr>
+                        <td><strong><?= htmlspecialchars($fila["genero"]) ?></strong></td>
+                        <td><?= (int)$fila["personas"] ?></td>
+                        <td><?= number_format((float)$fila["promedio_horas"], 2) ?> hrs</td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="bloque-reporte">
     <h2><span class="panel-icono" aria-hidden="true">📝</span>Usuarios que respondieron la encuesta</h2>
     <div class="tabla-responsive">
         <table>
@@ -133,13 +223,15 @@ foreach ($appsPorEncuesta as $detalle) {
                     <th>Nombre</th>
                     <th>Correo</th>
                     <th>Grupo de edad</th>
+                    <th>Nivel académico</th>
+                    <th>Género</th>
                     <th>Aplicación con más tiempo</th>
                     <th>Horas totales</th>
                 </tr>
             </thead>
             <tbody>
             <?php if (empty($respuestasUsuarios)): ?>
-                <tr><td colspan="6">Todavia no hay usuarios que hayan respondido.</td></tr>
+                <tr><td colspan="8">Todavia no hay usuarios que hayan respondido.</td></tr>
             <?php else: ?>
                 <?php foreach ($respuestasUsuarios as $respuesta): ?>
                     <tr>
@@ -147,6 +239,8 @@ foreach ($appsPorEncuesta as $detalle) {
                         <td><?= htmlspecialchars($respuesta["nombre"]) ?></td>
                         <td><?= htmlspecialchars($respuesta["correo"]) ?></td>
                         <td><?= htmlspecialchars($respuesta["rango_edad"]) ?> anos</td>
+                        <td><?= htmlspecialchars($respuesta["nivel_academico"] ?? "Sin dato") ?></td>
+                        <td><?= htmlspecialchars($respuesta["genero"] ?? "Sin dato") ?></td>
                         <td>
                             <?php if (isset($appMayorUso[(int)$respuesta["id_encuesta"]])): ?>
                                 <?= htmlspecialchars($appMayorUso[(int)$respuesta["id_encuesta"]]["nombre"]) ?>

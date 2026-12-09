@@ -4,6 +4,16 @@ require_once "conexion.php";
 requerirLogin();
 
 $rangosPermitidos = ['13-17', '18-24', '25-34', '35-44', '45+'];
+$nivelesAcademicos = ['Primaria', 'Secundaria', 'Preparatoria', 'Universidad', 'Posgrado', 'Otro'];
+$generos = ['Femenino', 'Masculino', 'No binario', 'Prefiero no decirlo', 'Otro'];
+
+$columnasEncuesta = $pdo->query("SHOW COLUMNS FROM encuestas")->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('nivel_academico', $columnasEncuesta, true)) {
+    $pdo->exec("ALTER TABLE encuestas ADD COLUMN nivel_academico ENUM('Primaria', 'Secundaria', 'Preparatoria', 'Universidad', 'Posgrado', 'Otro') NULL AFTER rango_edad");
+}
+if (!in_array('genero', $columnasEncuesta, true)) {
+    $pdo->exec("ALTER TABLE encuestas ADD COLUMN genero ENUM('Femenino', 'Masculino', 'No binario', 'Prefiero no decirlo', 'Otro') NULL AFTER nivel_academico");
+}
 $apps = $pdo->query("SELECT id_app, nombre_app, categoria FROM aplicaciones WHERE activa = 1 ORDER BY nombre_app ASC")->fetchAll();
 
 $mensaje = "";
@@ -11,12 +21,20 @@ $tipoMensaje = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $rangoEdad = $_POST["rango_edad"] ?? "";
+    $nivelAcademico = $_POST["nivel_academico"] ?? "";
+    $genero = $_POST["genero"] ?? "";
     $horasInput = $_POST["horas"] ?? [];
     $errores = [];
     $detallesValidos = [];
     $sumaHoras = 0;
     if (!in_array($rangoEdad, $rangosPermitidos, true)) {
         $errores[] = "Selecciona un rango de edad válido.";
+    }
+    if (!in_array($nivelAcademico, $nivelesAcademicos, true)) {
+        $errores[] = "Selecciona un nivel académico válido.";
+    }
+    if (!in_array($genero, $generos, true)) {
+        $errores[] = "Selecciona una opción de género válida.";
     }
     if (empty($apps)) {
         $errores[] = "No hay aplicaciones activas disponibles para evaluar.";
@@ -56,11 +74,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $pdo->beginTransaction();
 
             $stmtEncuesta = $pdo->prepare(
-                "INSERT INTO encuestas (id_usuario, rango_edad) VALUES (:id_usuario, :rango_edad)"
+                "INSERT INTO encuestas (id_usuario, rango_edad, nivel_academico, genero)
+                 VALUES (:id_usuario, :rango_edad, :nivel_academico, :genero)"
             );
             $stmtEncuesta->execute([
                 'id_usuario' => $_SESSION['usuario_id'],
-                'rango_edad' => $rangoEdad
+                'rango_edad' => $rangoEdad,
+                'nivel_academico' => $nivelAcademico,
+                'genero' => $genero
             ]);
             $idEncuesta = $pdo->lastInsertId();
 
@@ -107,7 +128,7 @@ require_once "includes.php";
         <span class="seccion-numero">03</span>
         <div>
             <h2 id="titulo-encuesta">Completa la encuesta</h2>
-            <p>Indica tu grupo de edad y las horas aproximadas que dedicas al día a cada aplicación. Usa 0 si no la utilizas.</p>
+            <p>Indica tu grupo de edad, nivel académico, género y las horas aproximadas que dedicas al día a cada aplicación. Usa 0 si no la utilizas.</p>
         </div>
     </div>
 
@@ -125,6 +146,30 @@ require_once "includes.php";
                 <?php foreach ($rangosPermitidos as $rango): ?>
                     <option value="<?= $rango ?>" <?= (($_POST['rango_edad'] ?? '') === $rango) ? 'selected' : '' ?>>
                         <?= $rango ?> años
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="campo-edad">
+            <label for="nivel_academico"><strong>Nivel académico: *</strong></label>
+            <select name="nivel_academico" id="nivel_academico" required>
+                <option value="">-- Selecciona tu nivel académico --</option>
+                <?php foreach ($nivelesAcademicos as $nivel): ?>
+                    <option value="<?= htmlspecialchars($nivel) ?>" <?= (($_POST['nivel_academico'] ?? '') === $nivel) ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($nivel) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="campo-edad">
+            <label for="genero"><strong>Género: *</strong></label>
+            <select name="genero" id="genero" required>
+                <option value="">-- Selecciona tu género --</option>
+                <?php foreach ($generos as $opcionGenero): ?>
+                    <option value="<?= htmlspecialchars($opcionGenero) ?>" <?= (($_POST['genero'] ?? '') === $opcionGenero) ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($opcionGenero) ?>
                     </option>
                 <?php endforeach; ?>
             </select>

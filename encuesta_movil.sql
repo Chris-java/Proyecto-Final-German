@@ -18,6 +18,8 @@ CREATE TABLE encuestas (
     id_encuesta INT AUTO_INCREMENT PRIMARY KEY,
     id_usuario INT NULL,
     rango_edad ENUM('13-17', '18-24', '25-34', '35-44', '45+') NOT NULL,
+    nivel_academico ENUM('Primaria', 'Secundaria', 'Preparatoria', 'Universidad', 'Posgrado', 'Otro') NOT NULL,
+    genero ENUM('Femenino', 'Masculino', 'No binario', 'Prefiero no decirlo', 'Otro') NOT NULL,
     fecha_respuesta TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_encuesta_usuario FOREIGN KEY (id_usuario) 
         REFERENCES usuarios(id_usuario) ON DELETE SET NULL ON UPDATE CASCADE
